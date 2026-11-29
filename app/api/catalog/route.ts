@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { unstable_cache } from "next/cache";
+import { PUBLIC_CATALOG_CACHE_TAG } from "@/lib/data/public-catalog-cache";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -48,8 +50,8 @@ function getServiceIcon(name: string): "wash" | "iron" | "full" | "express" {
   return "wash";
 }
 
-export async function GET() {
-  try {
+const getCatalog = unstable_cache(
+  async () => {
     const supabase = createSupabaseAdminClient();
     const [servicesResult, itemsResult, equipmentResult, settingsResult] = await Promise.all([
       supabase
@@ -79,40 +81,50 @@ export async function GET() {
     if (equipmentResult.error) throw equipmentResult.error;
     if (settingsResult.error) throw settingsResult.error;
 
-    return NextResponse.json(
-      {
-        services: servicesResult.data.map((service) => ({
-          id: service.id,
-          slug: service.slug,
-          name: service.name,
-          description: service.description,
-          pricePerKg: Number(service.price_per_kg),
-          estimateDays: service.estimated_days,
-          icon: getServiceIcon(service.name),
-        })),
-        items: (itemsResult.data ?? []).map((item) => ({
-          id: item.id,
-          slug: item.slug,
-          name: item.name,
-          processingMethod: "Pencucian sesuai jenis kain",
-          price: Number(item.price),
-        })),
-        equipment: equipmentResult.data.map((equipment) => ({
-          id: equipment.id,
-          name: equipment.name,
-          description: equipment.description,
-          price: equipment.price === null ? null : Number(equipment.price),
-          priceUnit: equipment.price_unit,
-          quantityAvailable: equipment.quantity_available,
-        })),
-        businessHours: dayLabels.map(([key, day]) => ({
-          day,
-          ...readHourForDay(settingsResult.data.business_hours, key),
-        })),
-        businessHoursConfigured: hasConfiguredBusinessHours(settingsResult.data.business_hours),
+    return {
+      services: servicesResult.data.map((service) => ({
+        id: service.id,
+        slug: service.slug,
+        name: service.name,
+        description: service.description,
+        pricePerKg: Number(service.price_per_kg),
+        estimateDays: service.estimated_days,
+        icon: getServiceIcon(service.name),
+      })),
+      items: (itemsResult.data ?? []).map((item) => ({
+        id: item.id,
+        slug: item.slug,
+        name: item.name,
+        processingMethod: "Pencucian sesuai jenis kain",
+        price: Number(item.price),
+      })),
+      equipment: equipmentResult.data.map((equipment) => ({
+        id: equipment.id,
+        name: equipment.name,
+        description: equipment.description,
+        price: equipment.price === null ? null : Number(equipment.price),
+        priceUnit: equipment.price_unit,
+        quantityAvailable: equipment.quantity_available,
+      })),
+      businessHours: dayLabels.map(([key, day]) => ({
+        day,
+        ...readHourForDay(settingsResult.data.business_hours, key),
+      })),
+      businessHoursConfigured: hasConfiguredBusinessHours(settingsResult.data.business_hours),
+    };
+  },
+  ["public-catalog-v1"],
+  { revalidate: 300, tags: [PUBLIC_CATALOG_CACHE_TAG] },
+);
+
+export async function GET() {
+  try {
+    const catalog = await getCatalog();
+    return NextResponse.json(catalog, {
+      headers: {
+        "Cache-Control": "public, max-age=60, s-maxage=60",
       },
-      { headers: { "Cache-Control": "no-store" } },
-    );
+    });
   } catch (error) {
     console.error("Failed to load Supabase laundry catalog:", error);
     return NextResponse.json(

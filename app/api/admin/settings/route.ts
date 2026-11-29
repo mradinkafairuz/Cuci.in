@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/supabase/admin-auth";
+import { invalidatePublicCatalogCache } from "@/lib/data/public-catalog-cache";
 import type { Json } from "@/types/database.types";
 
 export const runtime = "nodejs";
@@ -63,6 +64,7 @@ export async function PATCH(request: Request) {
   try {
     const { error } = await access.supabase.from("business_settings").update(update).eq("id", 1);
     if (error) throw error;
+    invalidatePublicCatalogCache();
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Failed to update business settings:", error);

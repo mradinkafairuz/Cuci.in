@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Shirt } from "@/lib/icons";
+import Image from "next/image";
+import { ArrowRight } from "@/lib/icons";
 import { getOperationalRole } from "@/lib/admin/role";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browser";
 
@@ -84,9 +85,14 @@ export function OperationsLoginForm() {
     <main className="grid min-h-screen place-items-center bg-soft/50 px-4 py-10">
       <section className="w-full max-w-md rounded-3xl border border-white bg-white p-6 shadow-xl shadow-brand-900/5 sm:p-8">
         <div className="flex items-center gap-2.5">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-md shadow-brand-700/20 ring-2 ring-brand-500/10">
-            <Shirt size={21} strokeWidth={2.1} aria-hidden="true" />
-          </span>
+          <Image
+            src="/images/icon.png"
+            alt="Logo Cuci.in"
+            width={40}
+            height={40}
+            priority
+            className="size-10 shrink-0 object-contain"
+          />
           <div>
             <p className="text-lg font-extrabold leading-none tracking-tight text-brand-700 sm:text-xl">Cuci.in</p>
             <p className="mt-1 text-xs text-muted">Area operasional</p>

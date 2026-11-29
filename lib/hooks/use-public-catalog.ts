@@ -33,7 +33,7 @@ interface CatalogSnapshot {
   usingLocalEquipment: boolean;
 }
 
-const REFRESH_INTERVAL_MS = 60_000;
+const CATALOG_CACHE_TTL_MS = 60_000;
 const MIN_REQUEST_GAP_MS = 5_000;
 
 const fallbackCatalog: PublicCatalog = {
@@ -55,7 +55,7 @@ const initialSnapshot: CatalogSnapshot = {
 let snapshot = initialSnapshot;
 let requestInFlight: Promise<void> | null = null;
 let lastRequestAt = 0;
-let refreshInterval: number | null = null;
+let lastSuccessfulRequestAt = 0;
 const subscribers = new Set<() => void>();
 
 function publish(nextSnapshot: CatalogSnapshot) {
@@ -65,12 +65,13 @@ function publish(nextSnapshot: CatalogSnapshot) {
 
 function loadCatalog(): Promise<void> {
   if (requestInFlight) return requestInFlight;
+  if (Date.now() - lastSuccessfulRequestAt < CATALOG_CACHE_TTL_MS) return Promise.resolve();
   if (Date.now() - lastRequestAt < MIN_REQUEST_GAP_MS) return Promise.resolve();
 
   lastRequestAt = Date.now();
   requestInFlight = (async () => {
     try {
-      const response = await fetch("/api/catalog", { cache: "no-store" });
+      const response = await fetch("/api/catalog");
       const result: Partial<PublicCatalog> & { error?: string } = await response.json();
       if (!response.ok || !Array.isArray(result.services) || !Array.isArray(result.items)) {
         throw new Error(result.error ?? "Katalog tidak dapat dimuat.");
@@ -96,6 +97,7 @@ function loadCatalog(): Promise<void> {
         usingLocalItems: result.items.length === 0,
         usingLocalEquipment: !result.equipment?.length,
       });
+      lastSuccessfulRequestAt = Date.now();
     } catch {
       publish({
         catalog: fallbackCatalog,
@@ -113,33 +115,28 @@ function loadCatalog(): Promise<void> {
   return requestInFlight;
 }
 
-function refreshWhenVisible() {
-  if (document.visibilityState === "visible") void loadCatalog();
-}
-
-function startRefreshing() {
+function startLoading() {
   void loadCatalog();
-  refreshInterval = window.setInterval(() => void loadCatalog(), REFRESH_INTERVAL_MS);
-  window.addEventListener("focus", refreshWhenVisible);
-  document.addEventListener("visibilitychange", refreshWhenVisible);
+  window.addEventListener("focus", retryAfterFailure);
+  document.addEventListener("visibilitychange", retryAfterFailure);
 }
 
-function stopRefreshing() {
-  if (refreshInterval !== null) {
-    window.clearInterval(refreshInterval);
-    refreshInterval = null;
-  }
-  window.removeEventListener("focus", refreshWhenVisible);
-  document.removeEventListener("visibilitychange", refreshWhenVisible);
+function retryAfterFailure() {
+  if (document.visibilityState === "visible" && snapshot.error) void loadCatalog();
+}
+
+function stopLoading() {
+  window.removeEventListener("focus", retryAfterFailure);
+  document.removeEventListener("visibilitychange", retryAfterFailure);
 }
 
 function subscribe(subscriber: () => void) {
   subscribers.add(subscriber);
-  if (subscribers.size === 1) startRefreshing();
+  if (subscribers.size === 1) startLoading();
 
   return () => {
     subscribers.delete(subscriber);
-    if (subscribers.size === 0) stopRefreshing();
+    if (subscribers.size === 0) stopLoading();
   };
 }
 

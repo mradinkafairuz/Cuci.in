@@ -9,15 +9,24 @@ import { NearbyLaundryFinder } from "@/components/booking/NearbyLaundryFinder";
 import { usePublicCatalog } from "@/lib/hooks/use-public-catalog";
 import { isValidIndonesianPhone } from "@/lib/utils/phone";
 import { formatRupiah } from "@/lib/utils/format";
-import { getCustomerAccessToken } from "@/lib/auth/customer-browser";
+import { getBrowserAccountSession, getCustomerAccessToken } from "@/lib/auth/customer-browser";
+import { getBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { getWhatsAppUrl } from "@/lib/site-config";
 import { formatPickupWindow, getJakartaDateInputValue, getPickupDateRange, getPickupSlots } from "@/lib/utils/pickup-schedule";
+import type { Database } from "@/types/database.types";
 import type { OrderTracking } from "@/types";
 
 export function BookingForm({ initialServiceId }: { initialServiceId?: string }) {
   const { catalog, isLoading: catalogLoading, error: catalogError, usingLocalServices } = usePublicCatalog();
   const services = catalog?.services ?? [];
   const [serviceId, setServiceId] = useState("");
+  const [customerName, setCustomerName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [pickupAddress, setPickupAddress] = useState("");
+  const [savedAddresses, setSavedAddresses] = useState<Array<Pick<Database["public"]["Tables"]["customer_addresses"]["Row"], "id" | "label" | "address">>>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState("");
+  const [savedDataLoading, setSavedDataLoading] = useState(true);
+  const [savedDataError, setSavedDataError] = useState("");
   const [pickupDate, setPickupDate] = useState("");
   const [pickupAt, setPickupAt] = useState("");
   const [createdOrder, setCreatedOrder] = useState<OrderTracking | null>(null);
@@ -30,6 +39,44 @@ export function BookingForm({ initialServiceId }: { initialServiceId?: string })
 
   useEffect(() => {
     setPickupDate(getJakartaDateInputValue());
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    async function loadSavedCustomerData() {
+      try {
+        const account = await getBrowserAccountSession();
+        if (account?.role !== "pelanggan") return;
+
+        const supabase = getBrowserSupabaseClient();
+        const customerId = account.session.user.id;
+        const [profileResult, addressResult] = await Promise.all([
+          supabase.from("profiles").select("full_name, phone").eq("id", customerId).single(),
+          supabase.from("customer_addresses").select("id, label, address").eq("customer_id", customerId).order("created_at", { ascending: false }),
+        ]);
+        if (profileResult.error) throw profileResult.error;
+        if (addressResult.error) throw addressResult.error;
+        if (!active) return;
+
+        setCustomerName((current) => current || profileResult.data.full_name || "");
+        setPhone((current) => current || profileResult.data.phone || "");
+        setSavedAddresses(addressResult.data);
+        if (addressResult.data.length === 1) {
+          const [address] = addressResult.data;
+          setSelectedAddressId(address.id);
+          setPickupAddress((current) => current || address.address);
+        }
+      } catch (failure) {
+        if (active) {
+          setSavedDataError(failure instanceof Error ? failure.message : "Data tersimpan belum dapat dimuat.");
+        }
+      } finally {
+        if (active) setSavedDataLoading(false);
+      }
+    }
+
+    void loadSavedCustomerData();
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -164,15 +211,28 @@ export function BookingForm({ initialServiceId }: { initialServiceId?: string })
         <p className="mt-1 text-sm text-muted">Pilih slot satu jam, 08.00–20.00 WIB. Jadwal jemput akan dikonfirmasi oleh petugas/kurir kami.</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <label className="text-sm font-medium text-ink">Nama lengkap
-            <input name="name" required minLength={2} autoComplete="name" className="mt-1.5 w-full rounded-xl border border-brand-200 px-3.5 py-3 font-normal outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20" placeholder="Nama Anda" />
+            <input name="name" required minLength={2} autoComplete="name" value={customerName} onChange={(event) => setCustomerName(event.target.value)} className="mt-1.5 w-full rounded-xl border border-brand-200 px-3.5 py-3 font-normal outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20" placeholder="Nama Anda" />
           </label>
           <label className="text-sm font-medium text-ink">Nomor WhatsApp
-            <input name="phone" required type="tel" inputMode="tel" autoComplete="tel" className="mt-1.5 w-full rounded-xl border border-brand-200 px-3.5 py-3 font-normal outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20" placeholder="08xxxxxxxxxx" aria-describedby="booking-phone-help" />
+            <input name="phone" required type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} className="mt-1.5 w-full rounded-xl border border-brand-200 px-3.5 py-3 font-normal outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20" placeholder="08xxxxxxxxxx" aria-describedby="booking-phone-help" />
             <span id="booking-phone-help" className="mt-1 block text-xs font-normal text-muted">Gunakan nomor Indonesia yang bisa dihubungi.</span>
           </label>
+          {savedAddresses.length > 1 && <label className="text-sm font-medium text-ink sm:col-span-2">Pilih alamat tersimpan
+            <select value={selectedAddressId} onChange={(event) => {
+              const nextAddressId = event.target.value;
+              setSelectedAddressId(nextAddressId);
+              const address = savedAddresses.find((entry) => entry.id === nextAddressId);
+              if (address) setPickupAddress(address.address);
+            }} className="mt-1.5 min-h-12 w-full rounded-xl border border-brand-200 bg-white px-3.5 py-3 font-normal outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20">
+              <option value="">Pilih alamat atau isi manual</option>
+              {savedAddresses.map((address) => <option key={address.id} value={address.id}>{address.label} · {address.address}</option>)}
+            </select>
+          </label>}
           <label className="text-sm font-medium text-ink sm:col-span-2">Alamat penjemputan
-            <textarea name="address" required minLength={8} rows={3} autoComplete="street-address" className="mt-1.5 w-full resize-y rounded-xl border border-brand-200 px-3.5 py-3 font-normal outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20" placeholder="Jalan, nomor rumah, kecamatan, dan patokan" />
+            <textarea name="address" required minLength={8} rows={3} autoComplete="street-address" value={pickupAddress} onChange={(event) => setPickupAddress(event.target.value)} className="mt-1.5 w-full resize-y rounded-xl border border-brand-200 px-3.5 py-3 font-normal outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20" placeholder="Jalan, nomor rumah, kecamatan, dan patokan" />
           </label>
+          {savedDataLoading && <p role="status" className="text-xs text-muted sm:col-span-2">Memuat data profil dan alamat tersimpan...</p>}
+          {savedDataError && <p role="alert" className="text-sm text-red-700 sm:col-span-2">Data dashboard tidak dapat dimuat: {savedDataError} Anda tetap dapat mengisi form secara manual.</p>}
           <label className="text-sm font-medium text-ink">Tanggal jemput
             <input name="pickupDate" type="date" required min={pickupDateRange.min} max={pickupDateRange.max} value={pickupDate} onChange={(event) => {
               setPickupDate(event.target.value);

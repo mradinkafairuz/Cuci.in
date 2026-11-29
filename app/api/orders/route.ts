@@ -103,8 +103,9 @@ export async function GET(request: Request) {
   try {
     const { data, error } = await access.supabase
       .from("orders")
-      .select("id, order_code, order_type, process_status, price_quote_status, weight_kg, total_price, created_at, customer_name, contact_phone, service_id, services(name, price_per_kg), order_items(item_name, unit_price, quantity)")
+      .select("id, order_code, order_type, process_status, payment_status, price_quote_status, weight_kg, total_price, pickup_at, pickup_address, created_at, customer_name, contact_phone, service_id, services(name, price_per_kg), order_items(item_name, unit_price, quantity)")
       .in("price_quote_status", ["MENUNGGU_TIMBANG", "MENUNGGU_PERSETUJUAN"])
+      .is("archived_at", null)
       .order("created_at", { ascending: true })
       .limit(100);
     if (error) throw error;
@@ -117,8 +118,11 @@ export async function GET(request: Request) {
         orderType: row.order_type,
         quoteStatus: row.price_quote_status,
         processStatus: row.process_status,
+        paymentStatus: row.payment_status,
         customerName: row.customer_name ?? "Pelanggan",
         phone: row.contact_phone,
+        pickupAt: row.pickup_at,
+        pickupAddress: row.pickup_address,
         serviceId: row.service_id,
         serviceName: service?.name ?? (row.order_type === "SATUAN" ? "Cuci Satuan" : "Layanan laundry"),
         pricePerKg: service ? Number(service.price_per_kg) : null,

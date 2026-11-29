@@ -1,5 +1,6 @@
 import { Footer } from "@/components/layout/Footer";
 import { Navbar } from "@/components/layout/Navbar";
+import { SmoothScrollProvider } from "@/components/layout/SmoothScrollProvider";
 import { BookingAndTrackingSection } from "@/components/landing/BookingAndTrackingSection";
 import { CtaSection } from "@/components/landing/CtaSection";
 import { CustomerReviews } from "@/components/landing/CustomerReviews";
@@ -44,7 +45,7 @@ const localBusinessSchema = {
 // Landing Page: hanya merangkai section-section yang sudah dipisah.
 export default function HomePage() {
   return (
-    <>
+    <SmoothScrollProvider>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -64,6 +65,6 @@ export default function HomePage() {
         <CtaSection />
       </main>
       <Footer />
-    </>
+    </SmoothScrollProvider>
   );
 }

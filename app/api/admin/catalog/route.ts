@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/supabase/admin-auth";
+import { invalidatePublicCatalogCache } from "@/lib/data/public-catalog-cache";
 import type { Json, TablesInsert } from "@/types/database.types";
 
 export const runtime = "nodejs";
@@ -98,6 +99,7 @@ export async function POST(request: Request) {
       if (error) throw error;
     }
 
+    invalidatePublicCatalogCache();
     return NextResponse.json({ success: true }, { status: 201 });
   } catch (error) {
     console.error("Failed to create catalog entry:", error);
@@ -184,6 +186,7 @@ export async function PATCH(request: Request) {
       const { error } = await access.supabase.from("b2b_equipment").update(update).eq("id", body.id);
       if (error) throw error;
     }
+    invalidatePublicCatalogCache();
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Failed to update catalog entry:", error);
@@ -348,6 +351,7 @@ export async function PUT(request: Request) {
       equipment.length ? supabase.from("b2b_equipment").upsert(equipment, { onConflict: "id" }) : Promise.resolve({ error: null }),
       settings ? supabase.from("business_settings").update(settings).eq("id", 1) : Promise.resolve({ error: null }),
     ]);
+    invalidatePublicCatalogCache();
     const failed = results.find((result) => result.error);
     if (failed?.error) throw failed.error;
     return NextResponse.json({ success: true });

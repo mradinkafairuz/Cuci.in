@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { LogOut, RefreshCw, Shirt } from "@/lib/icons";
-import { OrdersPanel } from "@/components/admin/AdminPanel";
+import { LoaderCircle, LogOut, RefreshCw } from "@/lib/icons";
+import { BrandLogo } from "@/components/admin/shared/BrandLogo";
 import { StaffQueue } from "@/components/dashboard/StaffQueue";
 import { getOperationalRole } from "@/lib/admin/role";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browser";
@@ -16,6 +16,8 @@ export function StaffPanel() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [isAcceptingOrders, setIsAcceptingOrders] = useState(true);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -52,7 +54,11 @@ export function StaffPanel() {
             router.replace("/login");
           }
         } catch (failure) {
-          if (active) setError(failure instanceof Error ? failure.message : "Sesi petugas belum dapat diperiksa.");
+          if (active) {
+            setError(
+              failure instanceof Error ? failure.message : "Sesi petugas belum dapat diperiksa.",
+            );
+          }
         } finally {
           if (active) setLoading(false);
         }
@@ -62,7 +68,11 @@ export function StaffPanel() {
         listener.subscription.unsubscribe();
       };
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Konfigurasi Supabase browser tidak ditemukan.");
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : "Konfigurasi Supabase browser tidak ditemukan.",
+      );
       setLoading(false);
     }
   }, [router]);
@@ -77,42 +87,134 @@ export function StaffPanel() {
     }
   }
 
-  if (loading) return <div className="grid min-h-screen place-items-center text-sm text-muted">Memeriksa sesi petugas...</div>;
-  if (!token) return <main className="grid min-h-screen place-items-center px-4">
-    <div className="max-w-md text-center">
-      {error
-        ? <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
-        : <p className="text-sm text-muted">Mengalihkan ke halaman login...</p>}
-      {error && <Link href="/login" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-brand-600 px-4 text-sm font-bold text-white">Buka halaman login</Link>}
-    </div>
-  </main>;
+  if (loading) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-[#F8FAFC] text-sm text-slate-500">
+        <span className="flex items-center gap-2">
+          <LoaderCircle size={18} className="animate-spin text-brand-500" />
+          Memeriksa sesi petugas…
+        </span>
+      </div>
+    );
+  }
 
-  return <main className="min-h-screen bg-page">
-    <header className="border-b border-brand-100 bg-gradient-to-r from-white via-white to-brand-50/70">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-lg shadow-brand-700/20 ring-4 ring-brand-500/10">
-            <Shirt size={22} strokeWidth={2.1} aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-lg font-extrabold leading-none tracking-tight text-brand-700 sm:text-xl">Cuci.in</p>
-              <span className="rounded-full border border-brand-200 bg-white/80 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-700">Petugas</span>
+  if (!token) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-[#F8FAFC] px-4">
+        <div className="max-w-md text-center">
+          {error ? (
+            <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+              {error}
+            </p>
+          ) : (
+            <p className="text-sm text-slate-500">Mengalihkan ke halaman login…</p>
+          )}
+          {error && (
+            <Link
+              href="/login"
+              className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-brand-500 px-4 text-sm font-bold text-white"
+            >
+              Buka halaman login
+            </Link>
+          )}
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-screen bg-[#F8FAFC] text-slate-900">
+      {/* Compact Header */}
+      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <BrandLogo role="PETUGAS" />
+            <span
+              className={`hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-semibold sm:inline-flex ${
+                isAcceptingOrders
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                  : "border-rose-200 bg-rose-50 text-rose-700"
+              }`}
+            >
+              <span
+                className={`size-1.5 shrink-0 rounded-full ${
+                  isAcceptingOrders ? "bg-emerald-500" : "bg-rose-500"
+                }`}
+              />
+              {isAcceptingOrders ? "Buka · Menerima Pesanan" : "Penerimaan Dijeda"}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setRefreshKey((v) => v + 1)}
+              aria-label="Muat ulang antrean"
+              title="Muat ulang antrean"
+              className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+            >
+              <RefreshCw size={15} aria-hidden="true" />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setProfileOpen((v) => !v)}
+                aria-expanded={profileOpen}
+                aria-label="Menu profil petugas"
+                className="flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50"
+              >
+                <span className="grid size-7 place-items-center rounded-lg bg-brand-50 text-xs font-bold text-brand-700">
+                  {(email || "P").charAt(0).toUpperCase()}
+                </span>
+                <span className="hidden max-w-[140px] truncate text-xs text-slate-600 sm:block">
+                  {email}
+                </span>
+              </button>
+
+              {profileOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setProfileOpen(false)} />
+                  <div className="absolute right-0 top-full z-50 mt-1.5 w-56 rounded-xl border border-[#E2E8F0] bg-white shadow-lg">
+                    <div className="border-b border-[#E2E8F0] px-4 py-3">
+                      <p className="text-xs font-bold uppercase tracking-wide text-slate-400">
+                        Petugas
+                      </p>
+                      <p className="mt-0.5 truncate text-xs font-medium text-slate-800">{email}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        void logout();
+                      }}
+                      className="flex min-h-11 w-full cursor-pointer items-center gap-2 px-4 text-sm font-semibold text-rose-600 hover:bg-rose-50"
+                    >
+                      <LogOut size={15} />
+                      Keluar
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
-            <p className="mt-1 max-w-[48vw] truncate text-xs text-muted sm:max-w-none">{email}</p>
           </div>
         </div>
-        <button onClick={() => void logout()} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-soft px-3 text-sm font-semibold text-ink"><LogOut size={15} /> Keluar</button>
+      </header>
+
+      <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
+        {error && (
+          <p role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+            {error}
+          </p>
+        )}
+        <StaffQueue
+          token={token}
+          refreshKey={refreshKey}
+          canManageAll={false}
+          onStatusMeta={({ isAcceptingOrders: accepting }) => setIsAcceptingOrders(accepting)}
+        />
       </div>
-    </header>
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-      {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div><p className="text-sm font-semibold text-brand-700">Operasional laundry</p><h1 className="mt-1 text-2xl font-extrabold text-ink sm:text-3xl">Antrean pesanan</h1><p className="mt-1 text-sm text-muted">Ubah status pekerjaan, catat berat, dan perbarui pembayaran.</p></div>
-        <button onClick={() => setRefreshKey((value) => value + 1)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-soft bg-white px-4 text-sm font-semibold text-ink"><RefreshCw size={15} /> Muat ulang</button>
-      </div>
-      <div className="mb-8"><StaffQueue token={token} refreshKey={refreshKey} /></div>
-      <OrdersPanel token={token} canManageAll={false} refreshKey={refreshKey} />
-    </div>
-  </main>;
+    </main>
+  );
 }

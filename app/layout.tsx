@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { RouteLoadingOverlay } from "@/components/layout/RouteLoadingOverlay";
-import { SmoothScrollProvider } from "@/components/layout/SmoothScrollProvider";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
 import "lenis/dist/lenis.css";
 import "./globals.css";
@@ -39,11 +38,9 @@ export default function RootLayout({
   return (
     <html lang="id" className={jakarta.variable}>
       <body className="font-sans antialiased bg-page text-ink selection:bg-brand-500 selection:text-white min-h-screen">
-        <SmoothScrollProvider>
-          <RouteLoadingOverlay />
-          {children}
-          <WhatsAppButton />
-        </SmoothScrollProvider>
+        <RouteLoadingOverlay />
+        {children}
+        <WhatsAppButton />
       </body>
     </html>
   );

@@ -105,6 +105,7 @@ export async function GET(request: Request) {
   const page = Number(params.get("page") ?? 1);
   const pageSize = 30;
   const status = params.get("status") ?? "ALL";
+  const paymentStatus = params.get("paymentStatus") ?? "ALL";
   const includeArchived = access.role === "admin" && params.get("includeArchived") === "true";
   const search = (params.get("search") ?? "").replace(/[^a-zA-Z0-9\s@+.-]/g, "").trim().slice(0, 80);
   if (!Number.isInteger(page) || page < 1 || page > 100_000) {
@@ -113,18 +114,25 @@ export async function GET(request: Request) {
   if (status !== "ALL" && !processStatuses.includes(status as OrderProcessStatus)) {
     return NextResponse.json({ error: "Filter status tidak valid." }, { status: 400 });
   }
+  if (paymentStatus !== "ALL" && paymentStatus !== "PAID" && paymentStatus !== "UNPAID") {
+    return NextResponse.json({ error: "Filter pembayaran tidak valid." }, { status: 400 });
+  }
 
   try {
     let query = access.supabase
       .from("orders")
-      .select("id, order_code, customer_name, customer_message, contact_phone, pickup_address, order_type, service_id, service_price_per_kg, weight_kg, total_price, process_status, payment_status, capacity_approval_status, created_at, pickup_at, archived_at, notes")
+      .select("id, order_code, customer_name, customer_message, contact_phone, pickup_address, order_type, service_id, service_price_per_kg, weight_kg, total_price, process_status, payment_status, price_quote_status, capacity_approval_status, created_at, pickup_at, archived_at, notes")
       .order("created_at", { ascending: false })
       .range((page - 1) * pageSize, page * pageSize);
     if (!includeArchived) query = query.is("archived_at", null);
     if (status !== "ALL") query = query.eq("process_status", status as OrderProcessStatus);
+    if (paymentStatus !== "ALL") query = query.eq("payment_status", paymentStatus);
     if (search) query = query.or(`order_code.ilike.%${search}%,customer_name.ilike.%${search}%,contact_phone.ilike.%${search}%`);
 
-    const { data, error } = await query;
+    const [{ data, error }, { data: settingsData }] = await Promise.all([
+      query,
+      access.supabase.from("business_settings").select("is_accepting_orders").eq("id", 1).maybeSingle(),
+    ]);
     if (error) throw error;
 
     const hasMore = data.length > pageSize;
@@ -145,6 +153,7 @@ export async function GET(request: Request) {
         ...order,
         service_name: order.service_id ? serviceNames.get(order.service_id) ?? "Layanan nonaktif" : "Cuci Satuan",
       })),
+      isAcceptingOrders: settingsData?.is_accepting_orders ?? true,
       page,
       pageSize,
       hasMore,

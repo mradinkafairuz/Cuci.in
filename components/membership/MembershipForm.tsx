@@ -3,13 +3,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, BadgeCheck, CheckCircle2, ContactRound, Crown, Hash, LoaderCircle } from "@/lib/icons";
-import { motion } from "motion/react";
+import { MotionConfig, motion } from "motion/react";
 import { Card } from "@/components/ui/Card";
 import { ScrollReveal } from "@/components/ui/useScrollReveal";
 import { DEFAULT_MEMBERSHIP_PLANS, formatMembershipPrice, type MembershipPlan, type MembershipPlanCode } from "@/lib/membership";
 import { isValidIndonesianPhone } from "@/lib/utils/phone";
 
 export function MembershipForm() {
+  return (
+    <MotionConfig reducedMotion="user">
+      <MembershipFormContent />
+    </MotionConfig>
+  );
+}
+
+function MembershipFormContent() {
   const [selectedPlan, setSelectedPlan] = useState<MembershipPlanCode | "">("");
   const [plans, setPlans] = useState<MembershipPlan[]>([]);
   const [loadingPlans, setLoadingPlans] = useState(true);
