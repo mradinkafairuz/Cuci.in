@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { requireStaffOrAdmin } from "@/lib/supabase/admin-auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getOptionalCustomerSession } from "@/lib/auth/customer-session";
+import { getActiveMembershipDiscount } from "@/lib/membership-server";
+import { calculateMembershipDiscount } from "@/lib/membership";
 import { isValidIndonesianPhone } from "@/lib/utils/phone";
 import { generateOrderCode } from "@/lib/utils/generate-order-code";
 import { parsePickupAt } from "@/lib/utils/pickup-schedule";
@@ -103,7 +105,7 @@ export async function GET(request: Request) {
   try {
     const { data, error } = await access.supabase
       .from("orders")
-      .select("id, order_code, order_type, process_status, payment_status, price_quote_status, weight_kg, total_price, pickup_at, pickup_address, created_at, customer_name, contact_phone, service_id, services(name, price_per_kg), order_items(item_name, unit_price, quantity)")
+      .select("id, order_code, order_type, process_status, payment_status, price_quote_status, weight_kg, total_price, membership_discount_percent, membership_discount_amount, pickup_at, pickup_address, created_at, customer_name, contact_phone, service_id, services(name, price_per_kg), order_items(item_name, unit_price, quantity)")
       .in("price_quote_status", ["MENUNGGU_TIMBANG", "MENUNGGU_PERSETUJUAN"])
       .is("archived_at", null)
       .order("created_at", { ascending: true })
@@ -128,6 +130,8 @@ export async function GET(request: Request) {
         pricePerKg: service ? Number(service.price_per_kg) : null,
         weightKg: row.weight_kg === null ? null : Number(row.weight_kg),
         total: row.total_price === null ? null : Number(row.total_price),
+        discountPercent: row.membership_discount_percent,
+        discountAmount: row.membership_discount_amount,
         createdAt: row.created_at,
         items: row.order_items.map((item) => ({
           name: item.item_name,
@@ -172,6 +176,9 @@ export async function POST(request: Request) {
     if (!customerSession.ok) {
       return NextResponse.json({ error: customerSession.error }, { status: customerSession.status });
     }
+    const membershipDiscountPercent = input.orderType === "SATUAN"
+      ? await getActiveMembershipDiscount(supabase, customerSession.customerId)
+      : 0;
 
     const { data: settings, error: settingsError } = await supabase
       .from("business_settings")
@@ -190,6 +197,7 @@ export async function POST(request: Request) {
     let serviceName = "Cuci Satuan";
     let estimatedDoneAt: string | null = null;
     let totalPrice: number | null = null;
+    let orderDiscountAmount = 0;
     let servicePricePerKg: number | null = null;
     let capacityApprovalStatus: "NOT_REQUIRED" | "PENDING" = "NOT_REQUIRED";
     const priceQuoteStatus: NonNullable<Database["public"]["Tables"]["orders"]["Insert"]["price_quote_status"]> =
@@ -230,7 +238,10 @@ export async function POST(request: Request) {
 
       const quantity = input.quantity;
       const unitPrice = Number(item.price);
-      totalPrice = unitPrice * quantity;
+      const subtotal = unitPrice * quantity;
+      const discount = calculateMembershipDiscount(subtotal, membershipDiscountPercent);
+      totalPrice = discount.total;
+      orderDiscountAmount = discount.discountAmount;
       serviceName = `${item.name} (${quantity} item)`;
       orderItem = { itemId: item.id, itemName: item.name, unitPrice, quantity };
     }
@@ -247,6 +258,8 @@ export async function POST(request: Request) {
         pickup_at: input.pickupAt,
         service_id: serviceId,
         order_type: input.orderType,
+        membership_discount_percent: membershipDiscountPercent,
+        membership_discount_amount: orderDiscountAmount,
         price_quote_status: priceQuoteStatus,
         process_status: input.orderType === "KILOAN" ? "MENUNGGU" : "DITERIMA",
         payment_status: "UNPAID" as const,
@@ -270,6 +283,8 @@ export async function POST(request: Request) {
           pickup_at: input.pickupAt,
           service_id: serviceId,
           order_type: input.orderType,
+          membership_discount_percent: membershipDiscountPercent,
+          membership_discount_amount: orderDiscountAmount,
           service_price_per_kg: servicePricePerKg,
           capacity_approval_status: capacityApprovalStatus,
           process_status: input.orderType === "KILOAN" ? "MENUNGGU" : "DITERIMA",
@@ -325,6 +340,8 @@ export async function POST(request: Request) {
       paymentStatus: "belum_bayar",
       weightKg: null,
       total: totalPrice,
+      discountPercent: membershipDiscountPercent,
+      discountAmount: orderDiscountAmount,
       estimatedDone: formatEstimatedDone(estimatedDoneAt),
       capacityApprovalStatus: capacityApprovalStatus === "PENDING" ? "pending" : "not_required",
     };

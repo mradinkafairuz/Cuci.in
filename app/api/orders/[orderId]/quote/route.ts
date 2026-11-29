@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { calculateMembershipDiscount } from "@/lib/membership";
+import { getActiveMembershipDiscount } from "@/lib/membership-server";
 import { requireStaffOrAdmin } from "@/lib/supabase/admin-auth";
 
 export const runtime = "nodejs";
@@ -35,7 +37,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ order
   try {
     const supabase = access.supabase;
     const [{ data: order, error: orderError }, { data: service, error: serviceError }] = await Promise.all([
-      supabase.from("orders").select("id, order_type, price_quote_status").eq("id", orderId).maybeSingle(),
+      supabase.from("orders").select("id, customer_id, order_type, price_quote_status").eq("id", orderId).maybeSingle(),
       supabase.from("services").select("id, name, price_per_kg, estimated_days, is_active").eq("id", serviceId).maybeSingle(),
     ]);
     if (orderError) throw orderError;
@@ -48,7 +50,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ order
     }
 
     const roundedWeight = Math.round(weightKg * 100) / 100;
-    const total = Math.round(roundedWeight * Number(service.price_per_kg));
+    const subtotal = Math.round(roundedWeight * Number(service.price_per_kg));
+    const discountPercent = await getActiveMembershipDiscount(supabase, order.customer_id);
+    const discount = calculateMembershipDiscount(subtotal, discountPercent);
+    const total = discount.total;
     const estimatedDoneAt = new Date();
     estimatedDoneAt.setDate(estimatedDoneAt.getDate() + service.estimated_days);
     const { data: updated, error: updateError } = await supabase
@@ -57,6 +62,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ order
         weight_kg: roundedWeight,
         service_id: service.id,
         total_price: total,
+        membership_discount_percent: discountPercent,
+        membership_discount_amount: discount.discountAmount,
         estimated_done_at: estimatedDoneAt.toISOString(),
         price_quote_status: "MENUNGGU_PERSETUJUAN",
       })
@@ -73,6 +80,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ order
         weightKg: roundedWeight,
         methodName: service.name,
         pricePerKg: Number(service.price_per_kg),
+        subtotal,
+        discountPercent,
+        discountAmount: discount.discountAmount,
         total,
         status: "MENUNGGU_PERSETUJUAN",
       },

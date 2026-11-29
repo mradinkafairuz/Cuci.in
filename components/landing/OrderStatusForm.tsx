@@ -246,6 +246,12 @@ export function OrderStatusForm({
                     <dd className="font-semibold text-ink">{formatRupiah(order.total)}</dd>
                   </div>
                 )}
+                {order.discountAmount !== undefined && order.discountAmount > 0 && (
+                  <div>
+                    <dt className="text-muted">Diskon membership ({order.discountPercent ?? 0}%)</dt>
+                    <dd className="font-semibold text-emerald-700">-{formatRupiah(order.discountAmount)}</dd>
+                  </div>
+                )}
                 <div>
                   <dt className="text-muted">Pembayaran</dt>
                   <dd className="font-semibold text-ink">{order.paymentStatus === "lunas" ? "Lunas" : "Belum dibayar"}</dd>

@@ -121,7 +121,7 @@ export async function GET(request: Request) {
   try {
     let query = access.supabase
       .from("orders")
-      .select("id, order_code, customer_name, customer_message, contact_phone, pickup_address, order_type, service_id, service_price_per_kg, weight_kg, total_price, process_status, payment_status, price_quote_status, capacity_approval_status, created_at, pickup_at, archived_at, notes")
+      .select("id, order_code, customer_name, customer_message, contact_phone, pickup_address, order_type, service_id, service_price_per_kg, weight_kg, total_price, membership_discount_percent, membership_discount_amount, process_status, payment_status, price_quote_status, capacity_approval_status, created_at, pickup_at, archived_at, notes")
       .order("created_at", { ascending: false })
       .range((page - 1) * pageSize, page * pageSize);
     if (!includeArchived) query = query.is("archived_at", null);

@@ -69,7 +69,7 @@ export async function GET(request: Request) {
     const supabase = createSupabaseAdminClient();
     const { data: currentRow, error } = await supabase
       .from("orders")
-      .select("id, order_code, contact_phone, process_status, order_type, service_id, estimated_done_at, customer_message, weight_kg, total_price, payment_status, capacity_approval_status, pickup_at, price_quote_status, services(name, price_per_kg)")
+      .select("id, order_code, contact_phone, process_status, order_type, service_id, estimated_done_at, customer_message, weight_kg, total_price, membership_discount_percent, membership_discount_amount, payment_status, capacity_approval_status, pickup_at, price_quote_status, services(name, price_per_kg)")
       .eq("order_code", code)
       .maybeSingle();
     let row = currentRow;
@@ -89,6 +89,8 @@ export async function GET(request: Request) {
             service_id: legacyRow.service_id,
             weight_kg: legacyRow.weight_kg,
             total_price: legacyRow.total_price,
+            membership_discount_percent: 0,
+            membership_discount_amount: 0,
             payment_status: legacyRow.payment_status,
             capacity_approval_status: legacyRow.capacity_approval_status,
             pickup_at: legacyRow.pickup_at,
@@ -140,6 +142,8 @@ export async function GET(request: Request) {
       paymentStatus: row.payment_status === "PAID" ? "lunas" : "belum_bayar",
       weightKg: row.weight_kg === null ? null : Number(row.weight_kg),
       total: row.total_price === null ? null : Number(row.total_price),
+      discountPercent: row.membership_discount_percent,
+      discountAmount: Number(row.membership_discount_amount),
       pricePerKg,
       capacityApprovalStatus: row.capacity_approval_status === "PENDING" ? "pending" : "not_required",
       priceQuoteStatus: publicQuoteStatus[row.price_quote_status],

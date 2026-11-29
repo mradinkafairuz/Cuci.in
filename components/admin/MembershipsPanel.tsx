@@ -31,7 +31,8 @@ type Member = {
   created_at: string;
 };
 
-type MemberStatusFilter = "ALL" | "pending_payment" | "active";
+type MemberStatusFilter = "ALL" | "pending_payment" | "active" | "paused";
+type MemberAction = "activate" | "pause" | "resume";
 
 function toWaNumber(phone: string): string {
   const digits = phone.replace(/\D/g, "");
@@ -54,8 +55,9 @@ export function MembershipsPanel({
   const [notice, setNotice] = useState("");
   const [statusFilter, setStatusFilter] = useState<MemberStatusFilter>("ALL");
   const [search, setSearch] = useState("");
-  const [activatingId, setActivatingId] = useState("");
+  const [updatingMemberId, setUpdatingMemberId] = useState("");
   const [confirmMember, setConfirmMember] = useState<Member | null>(null);
+  const [confirmAction, setConfirmAction] = useState<MemberAction>("activate");
   const [editingPlan, setEditingPlan] = useState<MembershipPlan | null>(null);
 
   const loadAll = useCallback(async () => {
@@ -81,28 +83,34 @@ export function MembershipsPanel({
     void loadAll();
   }, [loadAll, refreshKey]);
 
-  async function activateMember(member: Member) {
-    setActivatingId(member.id);
+  async function updateMemberStatus(member: Member, action: MemberAction) {
+    const status = action === "pause" ? "paused" : "active";
+    setUpdatingMemberId(member.id);
     setError("");
     setNotice("");
     try {
       await adminRequest(token, "/api/admin/members", "PATCH", {
         id: member.id,
-        status: "active",
+        status,
       });
       setMembers((current) =>
         current.map((item) =>
-          item.id === member.id ? { ...item, status: "active", is_active: true } : item,
+          item.id === member.id ? { ...item, status, is_active: status === "active" } : item,
         ),
       );
-      setNotice(`Membership ${member.full_name} (${member.member_code}) berhasil diaktifkan.`);
+      const notice = action === "pause"
+        ? "dinonaktifkan sementara"
+        : action === "resume"
+          ? "diaktifkan kembali"
+          : "diaktifkan";
+      setNotice(`Membership ${member.full_name} (${member.member_code}) berhasil ${notice}.`);
       setConfirmMember(null);
     } catch (failure) {
       setError(
         failure instanceof Error ? failure.message : "Status membership gagal diperbarui.",
       );
     } finally {
-      setActivatingId("");
+      setUpdatingMemberId("");
     }
   }
 
@@ -140,7 +148,8 @@ export function MembershipsPanel({
   const counts = useMemo(() => {
     const pending = members.filter((m) => m.status === "pending_payment").length;
     const active = members.filter((m) => m.status === "active").length;
-    return { all: members.length, pending, active };
+    const paused = members.filter((m) => m.status === "paused").length;
+    return { all: members.length, pending, active, paused };
   }, [members]);
 
   const filteredMembers = useMemo(() => {
@@ -274,6 +283,7 @@ export function MembershipsPanel({
                   { key: "ALL", label: "Semua", count: counts.all },
                   { key: "pending_payment", label: "Menunggu Pembayaran", count: counts.pending },
                   { key: "active", label: "Aktif", count: counts.active },
+                  { key: "paused", label: "Nonaktif", count: counts.paused },
                 ] as const
               ).map((item) => {
                 const active = statusFilter === item.key;
@@ -351,6 +361,15 @@ export function MembershipsPanel({
                 <tbody className="divide-y divide-[#E2E8F0]">
                   {filteredMembers.map((member) => {
                     const isActive = member.status === "active";
+                    const isPaused = member.status === "paused";
+                    const action: MemberAction = isActive ? "pause" : isPaused ? "resume" : "activate";
+                    const statusLabel = isActive
+                      ? "Aktif"
+                      : member.status === "pending_payment"
+                        ? "Menunggu Pembayaran"
+                        : isPaused
+                          ? "Nonaktif sementara"
+                          : member.status;
                     return (
                       <tr key={member.id} className="transition-colors hover:bg-slate-50/80">
                         <td className="px-5 py-3.5 align-top">
@@ -393,38 +412,47 @@ export function MembershipsPanel({
                             className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                               isActive
                                 ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                                : "border-amber-200 bg-amber-50 text-amber-800"
+                                : isPaused
+                                  ? "border-slate-200 bg-slate-100 text-slate-700"
+                                  : "border-amber-200 bg-amber-50 text-amber-800"
                             }`}
                           >
                             <span
                               className={`size-1.5 shrink-0 rounded-full ${
-                                isActive ? "bg-emerald-500" : "bg-amber-500"
+                                isActive ? "bg-emerald-500" : isPaused ? "bg-slate-400" : "bg-amber-500"
                               }`}
                             />
-                            {isActive
-                              ? "Aktif"
-                              : member.status === "pending_payment"
-                                ? "Menunggu Pembayaran"
-                                : member.status}
+                            {statusLabel}
                           </span>
                         </td>
                         <td className="px-5 py-3.5 text-right align-top">
                           <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                            {!isActive && (
-                              <button
-                                type="button"
-                                disabled={activatingId === member.id}
-                                onClick={() => setConfirmMember(member)}
-                                className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand-500 px-3 text-xs font-bold text-white transition-colors hover:bg-brand-600 disabled:opacity-50"
-                              >
-                                {activatingId === member.id ? (
-                                  <LoaderCircle size={13} className="animate-spin" />
-                                ) : (
-                                  <CheckCircle2 size={14} aria-hidden="true" />
-                                )}
-                                Aktifkan / Konfirmasi Bayar
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              disabled={updatingMemberId === member.id}
+                              onClick={() => {
+                                setConfirmAction(action);
+                                setConfirmMember(member);
+                              }}
+                              className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-bold transition-colors disabled:opacity-50 ${
+                                action === "pause"
+                                  ? "border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                                  : "bg-brand-500 text-white hover:bg-brand-600"
+                              }`}
+                            >
+                              {updatingMemberId === member.id ? (
+                                <LoaderCircle size={13} className="animate-spin" />
+                              ) : action === "pause" ? (
+                                <X size={14} aria-hidden="true" />
+                              ) : (
+                                <CheckCircle2 size={14} aria-hidden="true" />
+                              )}
+                              {action === "pause"
+                                ? "Nonaktifkan"
+                                : action === "resume"
+                                  ? "Aktifkan kembali"
+                                  : "Aktifkan / Konfirmasi Bayar"}
+                            </button>
                             <a
                               href={`https://wa.me/${toWaNumber(member.phone)}`}
                               target="_blank"
@@ -447,6 +475,8 @@ export function MembershipsPanel({
             <div className="divide-y divide-[#E2E8F0] md:hidden">
               {filteredMembers.map((member) => {
                 const isActive = member.status === "active";
+                const isPaused = member.status === "paused";
+                const action: MemberAction = isActive ? "pause" : isPaused ? "resume" : "activate";
                 return (
                   <div key={member.id} className="p-4">
                     <div className="flex items-start justify-between gap-2">
@@ -464,10 +494,18 @@ export function MembershipsPanel({
                         className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
                           isActive
                             ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                            : "border-amber-200 bg-amber-50 text-amber-800"
+                            : isPaused
+                              ? "border-slate-200 bg-slate-100 text-slate-700"
+                              : "border-amber-200 bg-amber-50 text-amber-800"
                         }`}
                       >
-                        {isActive ? "Aktif" : "Menunggu Pembayaran"}
+                        {isActive
+                        ? "Aktif"
+                        : member.status === "pending_payment"
+                          ? "Menunggu Pembayaran"
+                          : isPaused
+                            ? "Nonaktif sementara"
+                            : member.status}
                       </span>
                     </div>
                     <p className="tabular-nums mt-2 text-xs font-semibold text-slate-700">
@@ -476,17 +514,26 @@ export function MembershipsPanel({
                     </p>
                     <p className="mt-1 text-xs text-slate-500">{member.phone}</p>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      {!isActive && (
-                        <button
-                          type="button"
-                          disabled={activatingId === member.id}
-                          onClick={() => setConfirmMember(member)}
-                          className="inline-flex min-h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-500 px-3 text-xs font-bold text-white disabled:opacity-50"
-                        >
-                          <Check size={14} />
-                          Aktifkan / Konfirmasi Bayar
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        disabled={updatingMemberId === member.id}
+                        onClick={() => {
+                          setConfirmAction(action);
+                          setConfirmMember(member);
+                        }}
+                        className={`inline-flex min-h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-bold disabled:opacity-50 ${
+                          action === "pause"
+                            ? "border border-rose-200 bg-rose-50 text-rose-700"
+                            : "bg-brand-500 text-white"
+                        }`}
+                      >
+                        {action === "pause" ? <X size={14} /> : <Check size={14} />}
+                        {action === "pause"
+                          ? "Nonaktifkan"
+                          : action === "resume"
+                            ? "Aktifkan kembali"
+                            : "Aktifkan / Konfirmasi Bayar"}
+                      </button>
                       <a
                         href={`https://wa.me/${toWaNumber(member.phone)}`}
                         target="_blank"
@@ -509,7 +556,7 @@ export function MembershipsPanel({
       {confirmMember && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
-          onClick={() => !activatingId && setConfirmMember(null)}
+          onClick={() => !updatingMemberId && setConfirmMember(null)}
           role="dialog"
           aria-modal="true"
           aria-labelledby="confirm-member-title"
@@ -519,24 +566,25 @@ export function MembershipsPanel({
             onClick={(e) => e.stopPropagation()}
           >
             <h3 id="confirm-member-title" className="text-base font-bold text-slate-900">
-              Konfirmasi Aktivasi Membership
+              {confirmAction === "pause"
+                ? "Nonaktifkan Membership Sementara"
+                : confirmAction === "resume"
+                  ? "Aktifkan Kembali Membership"
+                  : "Konfirmasi Aktivasi Membership"}
             </h3>
             <p className="mt-2 text-sm text-slate-600">
-              Pastikan pembayaran untuk{" "}
-              <strong className="text-slate-900">{confirmMember.full_name}</strong> (
-              <span className="font-mono text-xs font-semibold text-brand-700">
-                {confirmMember.member_code}
-              </span>
-              ) sebesar{" "}
-              <strong className="tabular-nums text-slate-900">
-                {formatMembershipPrice(confirmMember.monthly_price)}
-              </strong>{" "}
-              sudah diterima.
+              {confirmAction === "pause" ? (
+                <>Diskon membership <strong className="text-slate-900">{confirmMember.full_name}</strong> tidak berlaku untuk penetapan harga baru selama status nonaktif. Membership dan riwayatnya tetap tersimpan; Anda dapat mengaktifkannya kembali kapan saja.</>
+              ) : confirmAction === "resume" ? (
+                <>Aktifkan kembali membership <strong className="text-slate-900">{confirmMember.full_name}</strong>? Diskon kembali berlaku untuk harga yang ditetapkan setelah aktivasi.</>
+              ) : (
+                <>Pastikan pembayaran untuk <strong className="text-slate-900">{confirmMember.full_name}</strong> (<span className="font-mono text-xs font-semibold text-brand-700">{confirmMember.member_code}</span>) sebesar <strong className="tabular-nums text-slate-900">{formatMembershipPrice(confirmMember.monthly_price)}</strong> sudah diterima.</>
+              )}
             </p>
             <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
-                disabled={Boolean(activatingId)}
+                disabled={Boolean(updatingMemberId)}
                 onClick={() => setConfirmMember(null)}
                 className="min-h-10 cursor-pointer rounded-xl border border-[#E2E8F0] px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               >
@@ -544,14 +592,18 @@ export function MembershipsPanel({
               </button>
               <button
                 type="button"
-                disabled={Boolean(activatingId)}
-                onClick={() => void activateMember(confirmMember)}
+                disabled={Boolean(updatingMemberId)}
+                onClick={() => void updateMemberStatus(confirmMember, confirmAction)}
                 className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-brand-500 px-4 text-sm font-bold text-white hover:bg-brand-600 disabled:opacity-50"
               >
-                {activatingId === confirmMember.id && (
+                {updatingMemberId === confirmMember.id && (
                   <LoaderCircle size={14} className="animate-spin" />
                 )}
-                Ya, Aktifkan
+                {confirmAction === "pause"
+                  ? "Ya, Nonaktifkan"
+                  : confirmAction === "resume"
+                    ? "Ya, Aktifkan Kembali"
+                    : "Ya, Aktifkan"}
               </button>
             </div>
           </div>

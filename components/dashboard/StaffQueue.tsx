@@ -49,6 +49,8 @@ type QuoteOrder = {
   pricePerKg: number | null;
   weightKg: number | null;
   total: number | null;
+  discountPercent: number;
+  discountAmount: number;
   createdAt: string;
   items: { name: string; processingMethod: string; unitPrice: number; quantity: number }[];
 };
@@ -203,6 +205,8 @@ export function StaffQueue({
         service_name: matched?.service_name ?? q.serviceName,
         weight_kg: q.weightKg,
         total_price: q.total,
+        membership_discount_percent: matched?.membership_discount_percent ?? q.discountPercent,
+        membership_discount_amount: matched?.membership_discount_amount ?? q.discountAmount,
         process_status: matched?.process_status ?? q.processStatus,
         payment_status: matched?.payment_status ?? q.paymentStatus ?? "UNPAID",
         price_quote_status: q.quoteStatus,
@@ -314,11 +318,17 @@ export function StaffQueue({
       },
       body: JSON.stringify({ weightKg, serviceId }),
     });
-    const result = (await response.json()) as { error?: string; quote?: { code: string } };
+    const result = (await response.json()) as {
+      error?: string;
+      quote?: { code: string; discountPercent: number; discountAmount: number };
+    };
     if (!response.ok) {
       throw new Error(result.error ?? "Penawaran belum dapat dikirim.");
     }
-    setNotice(`Penawaran harga untuk ${result.quote?.code ?? "pesanan"} berhasil dikirim.`);
+    const discountNotice = result.quote && result.quote.discountAmount > 0
+      ? ` Diskon membership ${result.quote.discountPercent}% (${formatRupiah(result.quote.discountAmount)}) sudah diterapkan.`
+      : "";
+    setNotice(`Penawaran harga untuk ${result.quote?.code ?? "pesanan"} berhasil dikirim.${discountNotice}`);
     setMutationKey((v) => v + 1);
     onOrderMutated?.();
   }

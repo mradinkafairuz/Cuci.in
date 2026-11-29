@@ -10,6 +10,12 @@ import { isValidIndonesianPhone } from "@/lib/utils/phone";
 
 type CustomerAuthFormProps = { mode: "login" | "register" };
 
+function getPostAuthPath() {
+  return new URLSearchParams(window.location.search).get("next") === "/membership"
+    ? "/membership"
+    : "/dashboard";
+}
+
 function getErrorMessage(error: unknown) {
   if (error instanceof Error && /NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_ANON_KEY/.test(error.message)) {
     return "Akun pelanggan belum tersedia saat ini.";
@@ -36,7 +42,7 @@ export function CustomerAuthForm({ mode }: CustomerAuthFormProps) {
         const account = await getBrowserAccountSession();
         if (!active) return;
         if (account?.role === "pelanggan") {
-          router.replace("/dashboard");
+          router.replace(getPostAuthPath());
         } else if (account?.role === "admin" || account?.role === "petugas") {
           setError("Sesi ini adalah akun operasional. Gunakan halaman Login staf.");
         }
@@ -73,18 +79,19 @@ export function CustomerAuthForm({ mode }: CustomerAuthFormProps) {
     setBusy(true);
     try {
       const supabase = getBrowserSupabaseClient();
+      const postAuthPath = getPostAuthPath();
       if (isRegister) {
         const { data, error: signUpError } = await supabase.auth.signUp({
           email: email.trim(),
           password,
           options: {
             data: { full_name: name.trim(), phone: phone.trim() },
-            emailRedirectTo: `${window.location.origin}/dashboard`,
+            emailRedirectTo: `${window.location.origin}${postAuthPath}`,
           },
         });
         if (signUpError) throw signUpError;
         if (!data.session) {
-          setNotice("Pendaftaran berhasil. Periksa email Anda untuk konfirmasi, lalu masuk untuk membuka dashboard.");
+          setNotice("Akun berhasil dibuat, tetapi belum ada sesi aktif. Pastikan Confirm email dinonaktifkan di pengaturan Authentication proyek Supabase agar akun bisa langsung digunakan.");
           return;
         }
       } else {
@@ -101,7 +108,7 @@ export function CustomerAuthForm({ mode }: CustomerAuthFormProps) {
         throw new Error("Akun ini tidak memiliki akses pelanggan.");
       }
 
-      router.replace("/dashboard");
+      router.replace(postAuthPath);
       router.refresh();
     } catch (failure) {
       setError(getErrorMessage(failure));

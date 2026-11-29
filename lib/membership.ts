@@ -47,3 +47,11 @@ export function formatMembershipPrice(price: number) {
     maximumFractionDigits: 0,
   }).format(price);
 }
+
+export function calculateMembershipDiscount(subtotal: number, discountPercent: number) {
+  const discountAmount = Math.round((subtotal * discountPercent) / 100);
+  return {
+    discountAmount,
+    total: subtotal - discountAmount,
+  };
+}

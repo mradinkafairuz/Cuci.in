@@ -48,6 +48,8 @@ export interface OrderTracking {
   paymentStatus?: PaymentStatus;
   weightKg?: number | null;
   total?: number | null;
+  discountPercent?: number;
+  discountAmount?: number;
   pricePerKg?: number | null;
   estimatedDone: string;
   capacityApprovalStatus?: "not_required" | "pending";

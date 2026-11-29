@@ -9,9 +9,13 @@ import { formatRupiah } from "@/lib/utils/format";
 import type { Database } from "@/types/database.types";
 
 type CustomerAddress = Database["public"]["Tables"]["customer_addresses"]["Row"];
+type CustomerMembership = Pick<
+  Database["public"]["Tables"]["memberships"]["Row"],
+  "member_code" | "package_name" | "monthly_price" | "discount_percent" | "status" | "is_active" | "created_at"
+>;
 type CustomerOrder = Pick<
   Database["public"]["Tables"]["orders"]["Row"],
-  "id" | "order_code" | "order_type" | "process_status" | "total_price" | "pickup_at" | "created_at" | "contact_phone"
+  "id" | "order_code" | "order_type" | "process_status" | "total_price" | "membership_discount_percent" | "membership_discount_amount" | "pickup_at" | "created_at" | "contact_phone"
 >;
 type OrderStatus = Database["public"]["Enums"]["process_status"];
 
@@ -33,6 +37,17 @@ function formatOrderDate(date: string) {
   }).format(new Date(date));
 }
 
+function getMembershipStatusLabel(status: string) {
+  switch (status) {
+    case "pending_payment": return "Menunggu pembayaran";
+    case "active": return "Aktif";
+    case "paused": return "Nonaktif sementara";
+    case "expired": return "Kedaluwarsa";
+    case "cancelled": return "Dibatalkan";
+    default: return status;
+  }
+}
+
 export function CustomerDashboard() {
   const router = useRouter();
   const [userId, setUserId] = useState("");
@@ -40,6 +55,7 @@ export function CustomerDashboard() {
   const [profileName, setProfileName] = useState("");
   const [profilePhone, setProfilePhone] = useState("");
   const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
+  const [membership, setMembership] = useState<CustomerMembership | null>(null);
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
@@ -78,14 +94,25 @@ export function CustomerDashboard() {
 
         const supabase = getBrowserSupabaseClient();
         const customerId = account.session.user.id;
-        const [profileResult, addressResult, orderResult] = await Promise.all([
+        const [profileResult, addressResult, orderResult, membershipResponse] = await Promise.all([
           supabase.from("profiles").select("full_name, phone").eq("id", customerId).single(),
           supabase.from("customer_addresses").select("*").eq("customer_id", customerId).order("created_at", { ascending: false }),
-          supabase.from("orders").select("id, order_code, order_type, process_status, total_price, pickup_at, created_at, contact_phone").eq("customer_id", customerId).order("created_at", { ascending: false }),
+          supabase.from("orders").select("id, order_code, order_type, process_status, total_price, membership_discount_percent, membership_discount_amount, pickup_at, created_at, contact_phone").eq("customer_id", customerId).order("created_at", { ascending: false }),
+          fetch("/api/membership", {
+            cache: "no-store",
+            headers: { Authorization: `Bearer ${account.session.access_token}` },
+          }),
         ]);
+        const membershipResult = await membershipResponse.json() as {
+          membership?: CustomerMembership | null;
+          error?: string;
+        };
         if (profileResult.error) throw profileResult.error;
         if (addressResult.error) throw addressResult.error;
         if (orderResult.error) throw orderResult.error;
+        if (!membershipResponse.ok || !("membership" in membershipResult)) {
+          throw new Error(membershipResult.error ?? "Status membership belum dapat dimuat.");
+        }
         if (!active) return;
 
         setUserId(customerId);
@@ -93,6 +120,7 @@ export function CustomerDashboard() {
         setProfileName(profileResult.data.full_name);
         setProfilePhone(profileResult.data.phone ?? "");
         setAddresses(addressResult.data);
+        setMembership(membershipResult.membership ?? null);
         setOrders(orderResult.data);
       } catch (failure) {
         if (active) {
@@ -260,12 +288,73 @@ export function CustomerDashboard() {
                 <div>
                   <p className="font-mono font-bold text-brand-700">{order.order_code}</p>
                   <p className="mt-1 text-sm text-ink">{order.order_type === "KILOAN" ? "Cuci kiloan" : "Cuci satuan"} · {orderStatusLabels[order.process_status]}</p>
-                  <p className="mt-1 text-xs text-muted">Dibuat {formatOrderDate(order.created_at)}{order.total_price !== null ? ` · ${formatRupiah(order.total_price)}` : ""}</p>
+                  <p className="mt-1 text-xs text-muted">
+                    Dibuat {formatOrderDate(order.created_at)}
+                    {order.total_price !== null ? ` · ${formatRupiah(order.total_price)}` : ""}
+                    {order.membership_discount_amount > 0
+                      ? ` · Hemat ${formatRupiah(order.membership_discount_amount)} (diskon membership ${order.membership_discount_percent}%)`
+                      : ""}
+                  </p>
                 </div>
                 <Link href={`/cek-status?kode=${encodeURIComponent(order.order_code)}&hp=${encodeURIComponent(order.contact_phone.replace(/\D/g, "").slice(-4))}`} className="min-h-11 rounded-xl border border-brand-200 px-4 py-2.5 text-sm font-semibold text-brand-700 hover:bg-brand-50">Lacak status</Link>
               </li>
             ))}
           </ul>
+        )}
+      </section>
+
+      <section className="mt-6 rounded-2xl border border-soft bg-white p-5 sm:p-6" aria-labelledby="customer-membership-title">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 id="customer-membership-title" className="text-lg font-bold text-ink">Membership saya</h2>
+            <p className="mt-1 text-sm text-muted">
+              {membership ? "Detail paket dan status membership yang terhubung ke akun ini." : "Akun ini belum memiliki pengajuan membership."}
+            </p>
+          </div>
+          {membership && (
+            <span className={`rounded-full px-3 py-1 text-xs font-bold ${
+              membership.status === "active"
+                ? "bg-emerald-50 text-emerald-700"
+                : membership.status === "pending_payment"
+                  ? "bg-amber-50 text-amber-800"
+                  : "bg-slate-100 text-slate-700"
+            }`}>
+              {getMembershipStatusLabel(membership.status)}
+            </span>
+          )}
+        </div>
+        {membership ? (
+          <div className="mt-4 grid gap-3 rounded-xl bg-soft/40 p-4 text-sm sm:grid-cols-2">
+            <div>
+              <p className="text-xs text-muted">Paket</p>
+              <p className="mt-1 font-bold text-ink">{membership.package_name}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted">Harga membership</p>
+              <p className="mt-1 font-bold text-ink">{formatRupiah(membership.monthly_price)}/bulan</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted">Diskon laundry</p>
+              <p className="mt-1 font-bold text-ink">{membership.discount_percent}%</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted">Kode member</p>
+              <p className="mt-1 font-mono font-bold text-brand-700">{membership.member_code}</p>
+            </div>
+            <p className="text-xs leading-5 text-muted sm:col-span-2">
+              {membership.status === "active"
+                ? "Diskon berlaku untuk penetapan harga pesanan saat membership berstatus aktif."
+                : membership.status === "paused"
+                  ? "Diskon tidak berlaku selama membership dinonaktifkan sementara."
+                  : membership.status === "pending_payment"
+                    ? "Diskon mulai berlaku setelah pembayaran dikonfirmasi dan membership diaktifkan."
+                    : "Membership ini tetap tercatat di akun dan paket baru tidak dapat diajukan."}
+            </p>
+          </div>
+        ) : (
+          <Link href="/membership" className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-600 px-4 text-sm font-bold text-white hover:bg-brand-700">
+            Lihat paket membership
+          </Link>
         )}
       </section>
 

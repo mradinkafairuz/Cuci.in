@@ -4,7 +4,7 @@ import { requireAdmin } from "@/lib/supabase/admin-auth";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const ALLOWED_STATUSES = ["pending_payment", "active", "expired", "cancelled"] as const;
+const ALLOWED_STATUSES = ["pending_payment", "active", "paused", "expired", "cancelled"] as const;
 type MemberStatus = (typeof ALLOWED_STATUSES)[number];
 
 function isUuid(value: unknown): value is string {

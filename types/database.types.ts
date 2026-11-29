@@ -104,6 +104,7 @@ export type Database = {
         Row: {
           consent_at: string
           created_at: string
+          customer_id: string | null
           discount_percent: number
           email: string | null
           full_name: string
@@ -119,6 +120,7 @@ export type Database = {
         Insert: {
           consent_at?: string
           created_at?: string
+          customer_id?: string | null
           discount_percent?: number
           email?: string | null
           full_name: string
@@ -134,6 +136,7 @@ export type Database = {
         Update: {
           consent_at?: string
           created_at?: string
+          customer_id?: string | null
           discount_percent?: number
           email?: string | null
           full_name?: string
@@ -146,7 +149,15 @@ export type Database = {
           phone?: string
           status?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "memberships_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       membership_plans: {
         Row: {
@@ -325,6 +336,8 @@ export type Database = {
           estimated_done_at: string | null
           handled_by: string | null
           id: string
+          membership_discount_amount: number
+          membership_discount_percent: number
           notes: string | null
           order_code: string
           order_type: "KILOAN" | "SATUAN"
@@ -351,6 +364,8 @@ export type Database = {
           estimated_done_at?: string | null
           handled_by?: string | null
           id?: string
+          membership_discount_amount?: number
+          membership_discount_percent?: number
           notes?: string | null
           order_code: string
           order_type?: "KILOAN" | "SATUAN"
@@ -377,6 +392,8 @@ export type Database = {
           estimated_done_at?: string | null
           handled_by?: string | null
           id?: string
+          membership_discount_amount?: number
+          membership_discount_percent?: number
           notes?: string | null
           order_code?: string
           order_type?: "KILOAN" | "SATUAN"

@@ -113,6 +113,11 @@ export function CuciSatuanOrderForm({ initialItemId, initialQuantity }: { initia
           <p className="mt-1 text-muted">{createdOrder.pickupAddress}</p>
           {createdOrder.pickupAt && <p className="mt-1 text-muted">Jadwal jemput: {formatPickupWindow(createdOrder.pickupAt)}</p>}
           <p className="mt-2 font-medium text-ink">{createdOrder.serviceName} · {formatRupiah(createdOrder.total ?? 0)}</p>
+          {createdOrder.discountAmount !== undefined && createdOrder.discountAmount > 0 && (
+            <p className="mt-1 font-semibold text-emerald-700">
+              Diskon membership ({createdOrder.discountPercent ?? 0}%): -{formatRupiah(createdOrder.discountAmount)}
+            </p>
+          )}
           {createdOrder.processingMethod && <p className="mt-1 text-muted">Metode: {createdOrder.processingMethod}</p>}
         </div>
         <div className="mt-7 flex flex-wrap justify-center gap-3">
@@ -181,6 +186,9 @@ export function CuciSatuanOrderForm({ initialItemId, initialQuantity }: { initia
             <div className="flex justify-between gap-3 text-muted"><span>Jumlah</span><span>{quantity} item</span></div>
             <div className="flex justify-between gap-3 border-t border-soft pt-3 text-base font-extrabold text-ink"><span>Total</span><span className="text-brand-700">{formatRupiah(total)}</span></div>
           </div>
+          <p className="mt-3 text-xs text-muted">
+            Diskon membership aktif akan otomatis dipotong dari total saat pesanan dibuat.
+          </p>
           <button type="submit" disabled={isSubmitting || catalogLoading || !selected || !pickupAt} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-5 py-3 font-semibold text-white transition-colors hover:bg-brand-600 disabled:cursor-wait disabled:opacity-60"><PackageCheck size={18} /> {isSubmitting ? (usingLocalItems ? "Membuka WhatsApp..." : "Menyimpan...") : usingLocalItems ? "Pesan via WhatsApp" : "Buat pesanan satuan"}</button>
         </Card>
       </aside>

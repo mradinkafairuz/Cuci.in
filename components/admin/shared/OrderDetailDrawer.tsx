@@ -30,6 +30,8 @@ export type ManageableOrder = {
   service_name: string;
   weight_kg: number | null;
   total_price: number | null;
+  membership_discount_percent: number;
+  membership_discount_amount: number;
   process_status: ProcessStatus;
   payment_status: "UNPAID" | "PAID";
   price_quote_status?: string | null;
@@ -146,6 +148,11 @@ export function OrderDetailDrawer({
                     ? `Est. ${formatRupiah(Number(order.total_price))}`
                     : formatRupiah(Number(order.total_price))}
               </p>
+              {order.membership_discount_amount > 0 && (
+                <p className="mt-1 text-xs font-semibold text-emerald-700">
+                    Diskon membership ({order.membership_discount_percent}%): -{formatRupiah(order.membership_discount_amount)}
+                </p>
+              )}
             </div>
           </div>
 

@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
+import { getOptionalCustomerSession } from "@/lib/auth/customer-session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isValidIndonesianPhone } from "@/lib/utils/phone";
 
@@ -8,6 +9,31 @@ export const dynamic = "force-dynamic";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export async function GET(request: Request) {
+  try {
+    const supabase = createSupabaseAdminClient();
+    const customerSession = await getOptionalCustomerSession(request, supabase);
+    if (!customerSession.ok) {
+      return NextResponse.json({ error: customerSession.error }, { status: customerSession.status });
+    }
+    if (!customerSession.customerId) {
+      return NextResponse.json({ error: "Masuk ke akun pelanggan untuk melihat membership." }, { status: 401 });
+    }
+
+    const { data, error } = await supabase
+      .from("memberships")
+      .select("id, member_code, package_name, monthly_price, discount_percent, status, is_active, created_at")
+      .eq("customer_id", customerSession.customerId)
+      .maybeSingle();
+    if (error) throw error;
+
+    return NextResponse.json({ membership: data }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    console.error("Failed to load Cuci.in membership:", error);
+    return NextResponse.json({ error: "Status membership belum dapat dimuat." }, { status: 503 });
+  }
 }
 
 export async function POST(request: Request) {
@@ -45,6 +71,24 @@ export async function POST(request: Request) {
 
   try {
     const supabase = createSupabaseAdminClient();
+    const customerSession = await getOptionalCustomerSession(request, supabase);
+    if (!customerSession.ok) {
+      return NextResponse.json({ error: customerSession.error }, { status: customerSession.status });
+    }
+    if (!customerSession.customerId) {
+      return NextResponse.json({ error: "Masuk ke akun pelanggan sebelum mengajukan membership." }, { status: 401 });
+    }
+
+    const { data: existingMembership, error: existingError } = await supabase
+      .from("memberships")
+      .select("id")
+      .eq("customer_id", customerSession.customerId)
+      .maybeSingle();
+    if (existingError) throw existingError;
+    if (existingMembership) {
+      return NextResponse.json({ error: "Akun ini sudah memiliki pengajuan membership." }, { status: 409 });
+    }
+
     const { data: plan, error: planError } = await supabase
       .from("membership_plans")
       .select("code, name, monthly_price, discount_percent, is_active")
@@ -57,6 +101,7 @@ export async function POST(request: Request) {
     const { data, error } = await supabase
       .from("memberships")
       .insert({
+        customer_id: customerSession.customerId,
         member_code: memberCode,
         full_name: fullName,
         phone,
@@ -73,7 +118,7 @@ export async function POST(request: Request) {
       .single();
 
     if (error?.code === "23505") {
-      return NextResponse.json({ error: "Nomor WhatsApp ini sudah terdaftar sebagai member." }, { status: 409 });
+      return NextResponse.json({ error: "Akun atau nomor WhatsApp ini sudah terdaftar sebagai member." }, { status: 409 });
     }
     if (error) throw error;
 

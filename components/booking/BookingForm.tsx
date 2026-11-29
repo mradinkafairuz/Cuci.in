@@ -170,7 +170,7 @@ export function BookingForm({ initialServiceId }: { initialServiceId?: string })
         <h1 className="mt-2 text-3xl font-bold text-ink">Pesanan Anda siap dilacak</h1>
         <p className="mt-3 text-muted">Kode pesanan Anda:</p>
         <p className="mt-1 font-mono text-2xl font-bold text-brand-700">{createdOrder.code}</p>
-        <p className="mx-auto mt-3 max-w-md text-sm text-muted">Petugas akan menimbang cucian dan mengirim total harga untuk Anda setujui sebelum pengerjaan dimulai.</p>
+        <p className="mx-auto mt-3 max-w-md text-sm text-muted">Petugas akan menimbang cucian dan mengirim total harga untuk Anda setujui sebelum pengerjaan dimulai. Diskon membership aktif diperhitungkan saat harga final ditetapkan.</p>
         <div className="mx-auto mt-4 max-w-md rounded-xl bg-soft/50 p-4 text-left text-sm">
           <p className="font-semibold text-ink">{createdOrder.customerName}</p>
           <p className="mt-1 text-muted">{createdOrder.phone}</p>
