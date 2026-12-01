@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Check, PackageSearch, Sparkles, Truck, WashingMachine } from "lucide-react";
+import { ArrowUpRight, Check, PackageSearch, Sparkles, Truck, WashingMachine } from "@/lib/icons";
 
 function PhoneScreenFallback() {
   const miniSteps = [

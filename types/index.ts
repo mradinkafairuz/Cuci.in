@@ -41,6 +41,8 @@ export interface OrderTracking {
   customerName?: string;
   phone?: string;
   pickupAddress?: string;
+  pickupLatitude?: number | null;
+  pickupLongitude?: number | null;
   serviceName: string;
   status: OrderStatus;
   customerMessage?: string | null;

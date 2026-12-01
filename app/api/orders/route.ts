@@ -17,6 +17,8 @@ type ContactDetails = {
   phone: string;
   pickupAddress: string;
   pickupAt: string;
+  pickupLatitude: number | null;
+  pickupLongitude: number | null;
 };
 
 type CreateOrderInput = ContactDetails & (
@@ -28,10 +30,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+function parseCoordinate(value: unknown, min: number, max: number): number | null | undefined {
+  if (value === undefined || value === null) return null;
+  return typeof value === "number" && Number.isFinite(value) && value >= min && value <= max
+    ? value
+    : undefined;
+}
+
 function parseInput(value: unknown): CreateOrderInput | null {
   if (!isRecord(value)) return null;
   const { orderType, customerName, phone, pickupAddress } = value;
   const pickupAt = parsePickupAt(value.pickupAt);
+  const pickupLatitude = parseCoordinate(value.pickupLatitude, -90, 90);
+  const pickupLongitude = parseCoordinate(value.pickupLongitude, -180, 180);
   if (
     (orderType !== "KILOAN" && orderType !== "SATUAN")
     || typeof customerName !== "string"
@@ -42,6 +53,9 @@ function parseInput(value: unknown): CreateOrderInput | null {
     || typeof pickupAddress !== "string"
     || pickupAddress.trim().length < 8
     || pickupAddress.trim().length > 1000
+    || pickupLatitude === undefined
+    || pickupLongitude === undefined
+    || (pickupLatitude === null) !== (pickupLongitude === null)
     || !pickupAt
   ) {
     return null;
@@ -52,6 +66,8 @@ function parseInput(value: unknown): CreateOrderInput | null {
     phone: phone.trim(),
     pickupAddress: pickupAddress.trim(),
     pickupAt,
+    pickupLatitude,
+    pickupLongitude,
   };
 
   if (
@@ -105,7 +121,7 @@ export async function GET(request: Request) {
   try {
     const { data, error } = await access.supabase
       .from("orders")
-      .select("id, order_code, order_type, process_status, payment_status, price_quote_status, weight_kg, total_price, membership_discount_percent, membership_discount_amount, pickup_at, pickup_address, created_at, customer_name, contact_phone, service_id, services(name, price_per_kg), order_items(item_name, unit_price, quantity)")
+      .select("id, order_code, order_type, process_status, payment_status, price_quote_status, weight_kg, total_price, membership_discount_percent, membership_discount_amount, pickup_at, pickup_address, pickup_latitude, pickup_longitude, created_at, customer_name, contact_phone, service_id, services(name, price_per_kg), order_items(item_name, unit_price, quantity)")
       .in("price_quote_status", ["MENUNGGU_TIMBANG", "MENUNGGU_PERSETUJUAN"])
       .is("archived_at", null)
       .order("created_at", { ascending: true })
@@ -125,6 +141,8 @@ export async function GET(request: Request) {
         phone: row.contact_phone,
         pickupAt: row.pickup_at,
         pickupAddress: row.pickup_address,
+        pickupLatitude: row.pickup_latitude,
+        pickupLongitude: row.pickup_longitude,
         serviceId: row.service_id,
         serviceName: service?.name ?? (row.order_type === "SATUAN" ? "Cuci Satuan" : "Layanan laundry"),
         pricePerKg: service ? Number(service.price_per_kg) : null,
@@ -256,6 +274,8 @@ export async function POST(request: Request) {
         contact_phone: input.phone,
         pickup_address: input.pickupAddress,
         pickup_at: input.pickupAt,
+        pickup_latitude: input.pickupLatitude,
+        pickup_longitude: input.pickupLongitude,
         service_id: serviceId,
         order_type: input.orderType,
         membership_discount_percent: membershipDiscountPercent,
@@ -281,6 +301,8 @@ export async function POST(request: Request) {
           contact_phone: input.phone,
           pickup_address: input.pickupAddress,
           pickup_at: input.pickupAt,
+          pickup_latitude: input.pickupLatitude,
+          pickup_longitude: input.pickupLongitude,
           service_id: serviceId,
           order_type: input.orderType,
           membership_discount_percent: membershipDiscountPercent,

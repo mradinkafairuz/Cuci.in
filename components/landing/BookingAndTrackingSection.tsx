@@ -1,4 +1,4 @@
-import { Clock3, MapPin, Scale, ShieldCheck, Truck } from "lucide-react";
+import { Clock3, MapPin, Scale, ShieldCheck, Truck } from "@/lib/icons";
 import { BookingForm } from "@/components/booking/BookingForm";
 import { OrderStatusForm } from "@/components/landing/OrderStatusForm";
 import { SectionHeading } from "@/components/ui/SectionHeading";

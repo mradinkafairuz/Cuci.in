@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, PackageCheck } from "@/lib/icons";
 import { Card } from "@/components/ui/Card";
+import { PickupLocationButton, type PickupLocation } from "@/components/booking/PickupLocationButton";
 import { usePublicCatalog } from "@/lib/hooks/use-public-catalog";
 import { isValidIndonesianPhone } from "@/lib/utils/phone";
 import { formatRupiah } from "@/lib/utils/format";
@@ -21,6 +22,8 @@ export function CuciSatuanOrderForm({ initialItemId, initialQuantity }: { initia
   );
   const [pickupDate, setPickupDate] = useState("");
   const [pickupAt, setPickupAt] = useState("");
+  const [pickupAddress, setPickupAddress] = useState("");
+  const [pickupLocation, setPickupLocation] = useState<Pick<PickupLocation, "latitude" | "longitude"> | null>(null);
   const [createdOrder, setCreatedOrder] = useState<OrderTracking | null>(null);
   const [submitError, setSubmitError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -70,6 +73,7 @@ export function CuciSatuanOrderForm({ initialItemId, initialQuantity }: { initia
           `Nama: ${customerName}`,
           `WhatsApp: ${phone}`,
           `Alamat penjemputan: ${pickupAddress}`,
+          ...(pickupLocation ? [`Titik lokasi: https://maps.google.com/?q=${pickupLocation.latitude},${pickupLocation.longitude}`] : []),
           `Jadwal jemput: ${formatPickupWindow(requestedPickupAt)}`,
           `Item: ${selected.name}`,
           `Metode pengerjaan: ${selected.processingMethod}`,
@@ -86,7 +90,7 @@ export function CuciSatuanOrderForm({ initialItemId, initialQuantity }: { initia
       const response = await fetch("/api/orders", {
         method: "POST",
         headers,
-        body: JSON.stringify({ orderType: "SATUAN", itemId: selected.id, quantity, customerName, phone, pickupAddress, pickupAt: requestedPickupAt }),
+        body: JSON.stringify({ orderType: "SATUAN", itemId: selected.id, quantity, customerName, phone, pickupAddress, pickupAt: requestedPickupAt, pickupLatitude: pickupLocation?.latitude ?? null, pickupLongitude: pickupLocation?.longitude ?? null }),
       });
       const result: { order?: OrderTracking; error?: string } = await response.json();
       if (!response.ok || !result.order) throw new Error(result.error ?? "Pesanan tidak dapat disimpan.");
@@ -156,9 +160,18 @@ export function CuciSatuanOrderForm({ initialItemId, initialQuantity }: { initia
             <label className="text-sm font-medium text-ink">Nomor WhatsApp
               <input name="phone" required type="tel" inputMode="tel" autoComplete="tel" className="mt-1.5 w-full rounded-xl border border-brand-200 px-3.5 py-3 font-normal outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20" placeholder="08xxxxxxxxxx" />
             </label>
+            <PickupLocationButton onLocationResolved={(location) => {
+              setPickupAddress(location.address);
+              setPickupLocation({ latitude: location.latitude, longitude: location.longitude });
+            }} />
             <label className="text-sm font-medium text-ink sm:col-span-2">Alamat penjemputan
-              <textarea name="address" required minLength={8} rows={3} autoComplete="street-address" className="mt-1.5 w-full resize-y rounded-xl border border-brand-200 px-3.5 py-3 font-normal outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20" placeholder="Jalan, nomor rumah, kecamatan, dan patokan" />
+              <textarea name="address" required minLength={8} rows={3} autoComplete="street-address" value={pickupAddress} onChange={(event) => {
+                setPickupAddress(event.target.value);
+                setPickupLocation(null);
+              }} className="mt-1.5 w-full resize-y rounded-xl border border-brand-200 px-3.5 py-3 font-normal outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20" placeholder="Jalan, nomor rumah, kecamatan, dan patokan" />
             </label>
+            <input type="hidden" name="pickupLatitude" value={pickupLocation?.latitude ?? ""} />
+            <input type="hidden" name="pickupLongitude" value={pickupLocation?.longitude ?? ""} />
             <label className="text-sm font-medium text-ink">Tanggal jemput
               <input name="pickupDate" type="date" required min={pickupDateRange.min} max={pickupDateRange.max} value={pickupDate} onChange={(event) => {
                 setPickupDate(event.target.value);

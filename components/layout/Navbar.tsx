@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BadgeDollarSign, House, PackageSearch, ShoppingBag, Sparkles } from "lucide-react";
+import { BadgeDollarSign, House, PackageSearch, ShoppingBag, Sparkles } from "@/lib/icons";
 import { getBrowserAccountSession } from "@/lib/auth/customer-browser";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browser";
 

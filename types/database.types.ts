@@ -345,6 +345,8 @@ export type Database = {
           payment_status: Database["public"]["Enums"]["payment_status"]
           pickup_address: string
           pickup_at: string | null
+          pickup_latitude: number | null
+          pickup_longitude: number | null
           price_quote_status: "MENUNGGU_TIMBANG" | "MENUNGGU_PERSETUJUAN" | "DISETUJUI" | "DITOLAK"
           process_status: Database["public"]["Enums"]["process_status"]
           service_id: string | null
@@ -373,6 +375,8 @@ export type Database = {
           payment_status?: Database["public"]["Enums"]["payment_status"]
           pickup_address: string
           pickup_at?: string | null
+          pickup_latitude?: number | null
+          pickup_longitude?: number | null
           price_quote_status?: "MENUNGGU_TIMBANG" | "MENUNGGU_PERSETUJUAN" | "DISETUJUI" | "DITOLAK"
           process_status?: Database["public"]["Enums"]["process_status"]
           service_id?: string | null
@@ -401,6 +405,8 @@ export type Database = {
           payment_status?: Database["public"]["Enums"]["payment_status"]
           pickup_address?: string
           pickup_at?: string | null
+          pickup_latitude?: number | null
+          pickup_longitude?: number | null
           price_quote_status?: "MENUNGGU_TIMBANG" | "MENUNGGU_PERSETUJUAN" | "DISETUJUI" | "DITOLAK"
           process_status?: Database["public"]["Enums"]["process_status"]
           service_id?: string | null

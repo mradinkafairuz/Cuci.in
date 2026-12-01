@@ -16,6 +16,8 @@ type DashboardOrder = Pick<
   | "customer_message"
   | "contact_phone"
   | "pickup_address"
+  | "pickup_latitude"
+  | "pickup_longitude"
   | "order_type"
   | "service_id"
   | "service_price_per_kg"
@@ -153,7 +155,7 @@ export async function GET(request: Request) {
       supabase.rpc("admin_dashboard_metrics", { p_start: start, p_end: end }).single(),
       supabase
         .from("orders")
-        .select("id, order_code, customer_name, customer_message, contact_phone, pickup_address, order_type, service_id, service_price_per_kg, weight_kg, total_price, process_status, payment_status, price_quote_status, capacity_approval_status, created_at, pickup_at, archived_at, notes")
+        .select("id, order_code, customer_name, customer_message, contact_phone, pickup_address, pickup_latitude, pickup_longitude, order_type, service_id, service_price_per_kg, weight_kg, total_price, process_status, payment_status, price_quote_status, capacity_approval_status, created_at, pickup_at, archived_at, notes")
         .is("archived_at", null)
         .order("created_at", { ascending: false })
         .limit(5),

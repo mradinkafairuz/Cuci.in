@@ -14,7 +14,7 @@ export default async function BookingPage({ searchParams }: { searchParams: Prom
       <main className="min-h-[70vh] bg-soft/40 px-4 py-12 sm:px-6 sm:py-16">
         <div className="mx-auto max-w-6xl">
           <BackToHome />
-          <SectionHeading eyebrow="Pemesanan" title="Atur laundry dari rumah" subtitle="Pilih layanan, isi alamat jemput, dan temukan laundry terdekat dari lokasi Anda." />
+          <SectionHeading eyebrow="Pemesanan" title="Atur laundry dari rumah" subtitle="Pilih layanan, isi alamat penjemputan dari lokasi Anda, lalu tentukan jadwal jemput." />
           <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
             <div className="lg:col-span-7">
               <BookingForm initialServiceId={layanan} />

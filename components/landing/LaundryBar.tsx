@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Minus, Plus, RotateCcw, Shirt, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, ArrowsClockwise as RotateCcw, Minus, Plus, Shirt, Sparkles } from "@/lib/icons";
 import {
   ClothingRailHero,
   CUCI_SATUAN_ITEMS,

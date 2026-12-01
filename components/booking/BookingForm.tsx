@@ -5,7 +5,7 @@ import Link from "next/link";
 import { CheckCircle2, Clock, PackageCheck } from "@/lib/icons";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
-import { NearbyLaundryFinder } from "@/components/booking/NearbyLaundryFinder";
+import { PickupLocationButton, type PickupLocation } from "@/components/booking/PickupLocationButton";
 import { usePublicCatalog } from "@/lib/hooks/use-public-catalog";
 import { isValidIndonesianPhone } from "@/lib/utils/phone";
 import { formatRupiah } from "@/lib/utils/format";
@@ -23,6 +23,7 @@ export function BookingForm({ initialServiceId }: { initialServiceId?: string })
   const [customerName, setCustomerName] = useState("");
   const [phone, setPhone] = useState("");
   const [pickupAddress, setPickupAddress] = useState("");
+  const [pickupLocation, setPickupLocation] = useState<Pick<PickupLocation, "latitude" | "longitude"> | null>(null);
   const [savedAddresses, setSavedAddresses] = useState<Array<Pick<Database["public"]["Tables"]["customer_addresses"]["Row"], "id" | "label" | "address">>>([]);
   const [selectedAddressId, setSelectedAddressId] = useState("");
   const [savedDataLoading, setSavedDataLoading] = useState(true);
@@ -135,6 +136,7 @@ export function BookingForm({ initialServiceId }: { initialServiceId?: string })
           `Nama: ${customerName}`,
           `WhatsApp: ${phone}`,
           `Alamat penjemputan: ${pickupAddress}`,
+          ...(pickupLocation ? [`Titik lokasi: https://maps.google.com/?q=${pickupLocation.latitude},${pickupLocation.longitude}`] : []),
           `Jadwal jemput: ${formatPickupWindow(requestedPickupAt)}`,
           `Layanan: ${selected.name}`,
           `Tarif acuan: ${formatRupiah(selected.pricePerKg)}/kg`,
@@ -150,7 +152,7 @@ export function BookingForm({ initialServiceId }: { initialServiceId?: string })
       const response = await fetch("/api/orders", {
         method: "POST",
         headers,
-        body: JSON.stringify({ orderType: "KILOAN", serviceId: selected.id, customerName, phone, pickupAddress, pickupAt: requestedPickupAt }),
+        body: JSON.stringify({ orderType: "KILOAN", serviceId: selected.id, customerName, phone, pickupAddress, pickupAt: requestedPickupAt, pickupLatitude: pickupLocation?.latitude ?? null, pickupLongitude: pickupLocation?.longitude ?? null }),
       });
       const result: { order?: OrderTracking; error?: string } = await response.json();
       if (!response.ok || !result.order) throw new Error(result.error ?? "Pesanan tidak dapat disimpan.");
@@ -222,15 +224,29 @@ export function BookingForm({ initialServiceId }: { initialServiceId?: string })
               const nextAddressId = event.target.value;
               setSelectedAddressId(nextAddressId);
               const address = savedAddresses.find((entry) => entry.id === nextAddressId);
-              if (address) setPickupAddress(address.address);
+              if (address) {
+                setPickupAddress(address.address);
+                setPickupLocation(null);
+              }
             }} className="mt-1.5 min-h-12 w-full rounded-xl border border-brand-200 bg-white px-3.5 py-3 font-normal outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20">
               <option value="">Pilih alamat atau isi manual</option>
               {savedAddresses.map((address) => <option key={address.id} value={address.id}>{address.label} · {address.address}</option>)}
             </select>
           </label>}
+          <PickupLocationButton onLocationResolved={(location) => {
+            setPickupAddress(location.address);
+            setPickupLocation({ latitude: location.latitude, longitude: location.longitude });
+            setSelectedAddressId("");
+          }} />
           <label className="text-sm font-medium text-ink sm:col-span-2">Alamat penjemputan
-            <textarea name="address" required minLength={8} rows={3} autoComplete="street-address" value={pickupAddress} onChange={(event) => setPickupAddress(event.target.value)} className="mt-1.5 w-full resize-y rounded-xl border border-brand-200 px-3.5 py-3 font-normal outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20" placeholder="Jalan, nomor rumah, kecamatan, dan patokan" />
+            <textarea name="address" required minLength={8} rows={3} autoComplete="street-address" value={pickupAddress} onChange={(event) => {
+              setPickupAddress(event.target.value);
+              setPickupLocation(null);
+              setSelectedAddressId("");
+            }} className="mt-1.5 w-full resize-y rounded-xl border border-brand-200 px-3.5 py-3 font-normal outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20" placeholder="Jalan, nomor rumah, kecamatan, dan patokan" />
           </label>
+          <input type="hidden" name="pickupLatitude" value={pickupLocation?.latitude ?? ""} />
+          <input type="hidden" name="pickupLongitude" value={pickupLocation?.longitude ?? ""} />
           {savedDataLoading && <p role="status" className="text-xs text-muted sm:col-span-2">Memuat data profil dan alamat tersimpan...</p>}
           {savedDataError && <p role="alert" className="text-sm text-red-700 sm:col-span-2">Data dashboard tidak dapat dimuat: {savedDataError} Anda tetap dapat mengisi form secara manual.</p>}
           <label className="text-sm font-medium text-ink">Tanggal jemput
@@ -248,8 +264,6 @@ export function BookingForm({ initialServiceId }: { initialServiceId?: string })
           {pickupDate && pickupSlots.length === 0 && <p role="status" className="text-sm text-muted sm:col-span-2">Slot yang memenuhi batas waktu satu jam belum tersedia untuk tanggal ini. Pilih tanggal lain.</p>}
         </div>
       </section>
-
-      <NearbyLaundryFinder />
 
       <Card className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>

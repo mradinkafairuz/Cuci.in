@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import { BadgeDollarSign, PackageSearch, Shirt, Sparkles, Truck } from "lucide-react";
+import { BadgeDollarSign, PackageSearch, Shirt, Sparkles, Truck } from "@/lib/icons";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { useScrollReveal } from "@/components/ui/useScrollReveal";
 

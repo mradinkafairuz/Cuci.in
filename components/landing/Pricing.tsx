@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, CheckCircle2, Scale, Sparkles, Zap } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, Scale, Sparkles, Zap } from "@/lib/icons";
 import { WaveDivider } from "@/components/ui/WaveDivider";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { usePublicCatalog } from "@/lib/hooks/use-public-catalog";

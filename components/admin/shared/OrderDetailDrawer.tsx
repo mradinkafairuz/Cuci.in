@@ -25,6 +25,8 @@ export type ManageableOrder = {
   customer_message: string | null;
   contact_phone: string;
   pickup_address: string;
+  pickup_latitude?: number | null;
+  pickup_longitude?: number | null;
   order_type: "KILOAN" | "SATUAN";
   service_id: string | null;
   service_name: string;
@@ -214,6 +216,16 @@ export function OrderDetailDrawer({
             <div className="border-t border-slate-100 pt-2">
               <span className="text-xs font-medium text-slate-500">Alamat jemput</span>
               <p className="mt-0.5 text-slate-800">{order.pickup_address}</p>
+              {order.pickup_latitude != null && order.pickup_longitude != null && (
+                <a
+                  href={`https://maps.google.com/?q=${order.pickup_latitude},${order.pickup_longitude}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-2 inline-flex min-h-9 items-center rounded-lg bg-brand-50 px-3 text-xs font-semibold text-brand-700 hover:bg-brand-100"
+                >
+                  Buka titik jemput di peta
+                </a>
+              )}
             </div>
             {order.pickup_at && (
               <div className="border-t border-slate-100 pt-2">

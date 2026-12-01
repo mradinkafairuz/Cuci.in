@@ -44,6 +44,8 @@ type QuoteOrder = {
   phone: string;
   pickupAt?: string | null;
   pickupAddress?: string | null;
+  pickupLatitude?: number | null;
+  pickupLongitude?: number | null;
   serviceId: string | null;
   serviceName: string;
   pricePerKg: number | null;
@@ -200,6 +202,8 @@ export function StaffQueue({
         customer_message: matched?.customer_message ?? null,
         contact_phone: matched?.contact_phone ?? q.phone,
         pickup_address: matched?.pickup_address ?? q.pickupAddress ?? "-",
+        pickup_latitude: matched?.pickup_latitude ?? q.pickupLatitude ?? null,
+        pickup_longitude: matched?.pickup_longitude ?? q.pickupLongitude ?? null,
         order_type: q.orderType,
         service_id: q.serviceId,
         service_name: matched?.service_name ?? q.serviceName,
